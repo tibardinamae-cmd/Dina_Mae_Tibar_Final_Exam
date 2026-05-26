@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Student Information Management System</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:0}
+    header{background:#2c3e50;color:#fff;padding:12px}
+    nav a{color:#fff;margin-right:12px;text-decoration:none}
+    .container{padding:16px}
+    form{max-width:600px;margin-bottom:20px}
+    label{display:block;margin-top:8px}
+    input,select{width:100%;padding:8px;margin-top:4px}
+    table{width:100%;border-collapse:collapse;margin-top:16px}
+    th,td{border:1px solid #ddd;padding:8px;text-align:left}
+    th{background:#f4f4f4}
+    .actions button{margin-right:6px}
+    .hidden{display:none}
+    .message{padding:8px;background:#e7f7e7;border:1px solid #b6e6b6;margin-bottom:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="#" id="nav-home">Home</a>
+      <a href="#" id="nav-register">Register Student</a>
+      <a href="#" id="nav-list">Student List</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <section id="home">
+      <h1>Student Information Management System</h1>
+      <p>Use this system to add, view, edit, and delete student records. Backend endpoints are expected at /api/students.</p>
+    </section>
+
+    <section id="register" class="hidden">
+      <h2>Student Registration Form</h2>
+      <div id="reg-msg" class="message hidden"></div>
+      <form id="reg-form">
+        <label>Student ID<input required name="student_id" placeholder="e.g. S2026001"></label>
+        <label>Full Name<input required name="full_name" placeholder="First Last"></label>
+        <label>Course<input required name="course" placeholder="e.g. BSIT"></label>
+        <label>Year Level<select required name="year_level"><option value="">Select</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label>Email Address<input required type="email" name="email" placeholder="email@example.com"></label>
+        <button type="submit">Add Student</button>
+      </form>
+    </section>
+
+    <section id="list" class="hidden">
+      <h2>Student List</h2>
+      <div id="list-msg" class="message hidden"></div>
+      <table id="students-table">
+        <thead><tr><th>Student ID</th><th>Full Name</th><th>Course</th><th>Year</th><th>Email</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="edit" class="hidden">
+      <h2>Edit Student</h2>
+      <div id="edit-msg" class="message hidden"></div>
+      <form id="edit-form">
+        <input type="hidden" name="id">
+        <label>Student ID<input required name="student_id"></label>
+        <label>Full Name<input required name="full_name"></label>
+        <label>Course<input required name="course"></label>
+        <label>Year Level<select required name="year_level"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label>Email Address<input required type="email" name="email"></label>
+        <button type="submit">Save Changes</button>
+        <button type="button" id="cancel-edit">Cancel</button>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    // Simple navigation
+    const $ = id => document.getElementById(id);
+    const sections = {home: 'home', register: 'register', list: 'list', edit:'edit'};
+    function show(sec){ for(const s in sections) document.getElementById(s).classList.add('hidden'); document.getElementById(sec).classList.remove('hidden'); }
+    $('nav-home').addEventListener('click', e=>{e.preventDefault();show('home')});
+    $('nav-register').addEventListener('click', e=>{e.preventDefault();show('register')});
+    $('nav-list').addEventListener('click', e=>{e.preventDefault();show('list'); loadStudents();});
+
+    // Helpers
+    function showMessage(id, msg){ const el = $(id); if(!msg){el.classList.add('hidden'); el.textContent=''; return} el.textContent=msg; el.classList.remove('hidden'); }
+
+    // Register student (CREATE)
+    const regForm = document.getElementById('reg-form');
+    regForm.addEventListener('submit', async e=>{
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(regForm));
+      try{
+        const res = await fetch('/api/students',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        if(!res.ok) throw new Error(await res.text());
+        showMessage('reg-msg','Student added successfully.');
+        regForm.reset();
+      }catch(err){ showMessage('reg-msg', 'Error: '+err.message);}    
+    });
+
+    // Load students (READ)
+    async function loadStudents(){
+      const tbody = document.querySelector('#students-table tbody'); tbody.innerHTML='';
+      try{
+        const res = await fetch('/api/students'); if(!res.ok) throw new Error(await res.text());
+        const students = await res.json();
+        students.forEach(s=>{
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${s.student_id}</td><td>${s.full_name}</td><td>${s.course}</td><td>${s.year_level}</td><td>${s.email}</td>`;
+          const td = document.createElement('td'); td.className='actions';
+          const editBtn = document.createElement('button'); editBtn.textContent='Edit'; editBtn.addEventListener('click', ()=>openEdit(s));
+          const delBtn = document.createElement('button'); delBtn.textContent='Delete'; delBtn.addEventListener('click', ()=>deleteStudent(s.id));
+          td.appendChild(editBtn); td.appendChild(delBtn);
+          tr.appendChild(td); tbody.appendChild(tr);
+        });
+      }catch(err){ showMessage('list-msg','Error loading students: '+err.message)}
+    }
+
+    // Open edit form
+    function openEdit(s){ show('edit'); const f = document.getElementById('edit-form'); f.id.value = s.id; f.student_id.value = s.student_id; f.full_name.value = s.full_name; f.course.value = s.course; f.year_level.value = s.year_level; f.email.value = s.email; }
+
+    // Cancel edit
+    document.getElementById('cancel-edit').addEventListener('click', ()=>{ show('list'); });
+
+    // Save edit (UPDATE)
+    document.getElementById('edit-form').addEventListener('submit', async e=>{
+      e.preventDefault(); const f = e.target; const id = f.id.value; const data = {student_id:f.student_id.value, full_name:f.full_name.value, course:f.course.value, year_level:f.year_level.value, email:f.email.value};
+      try{
+        const res = await fetch('/api/students/'+encodeURIComponent(id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        if(!res.ok) throw new Error(await res.text());
+        showMessage('edit-msg','Student updated.'); loadStudents(); show('list');
+      }catch(err){ showMessage('edit-msg','Error: '+err.message)}
+    });
+
+    // Delete (DELETE)
+    async function deleteStudent(id){ if(!confirm('Delete this student?')) return; try{ const res = await fetch('/api/students/'+encodeURIComponent(id),{method:'DELETE'}); if(!res.ok) throw new Error(await res.text()); loadStudents(); }catch(err){ alert('Delete error: '+err.message)} }
+
+    // initial
+    show('home');
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "cardo-dalisay-final-exam",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Student Information Management System for the final examination",
+  "main": "crud_final_exam.js",
+  "scripts": {
+    "start": "node crud_final_exam.js"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "mysql",
+    "crud",
+    "student-management"
+  ],
+  "author": "Cardo Dalisay",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "mysql2": "^3.11.5"
+  }
+}
